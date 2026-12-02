@@ -64,5 +64,8 @@
   },
   "linen-tea-towel": {
     "hero": "images/linen-tea-towel/hero-edited.png"
+  },
+  "wool-throw": {
+    "hero": "images/wool-throw/hero-edited.png"
   }
 }
