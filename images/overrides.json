@@ -1,1 +1,32 @@
-{}
+{
+  "cast-iron-skillet": {
+    "main": "images/cast-iron-skillet/main-edited.png"
+  },
+  "enameled-dutch-oven": {
+    "main": "images/enameled-dutch-oven/main-edited.png"
+  },
+  "chef-s-knife": {
+    "main": "images/chef-s-knife/main-edited.png"
+  },
+  "olive-wood-spoon-set": {
+    "main": "images/olive-wood-spoon-set/main-edited.png"
+  },
+  "ceramic-pie-dish": {
+    "main": "images/ceramic-pie-dish/main-edited.png"
+  },
+  "stoneware-loaf-pan": {
+    "main": "images/stoneware-loaf-pan/main-edited.png"
+  },
+  "glass-pantry-jars": {
+    "main": "images/glass-pantry-jars/main-edited.png"
+  },
+  "beeswax-food-wraps": {
+    "main": "images/beeswax-food-wraps/main-edited.png"
+  },
+  "pour-over-dripper": {
+    "main": "images/pour-over-dripper/main-edited.png"
+  },
+  "cast-iron-teapot": {
+    "main": "images/cast-iron-teapot/main-edited.png"
+  }
+}
