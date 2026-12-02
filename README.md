@@ -41,3 +41,17 @@ Then open http://localhost:8000
 
 ## Publish
 Any static host works: drag the folder into Netlify Drop, or push to GitHub and enable GitHub Pages / Vercel / Cloudflare Pages.
+
+## Live site and Mocart
+- **Live:** https://meidand.github.io/field-and-form/ (GitHub Pages, from the `main` branch). Push from GitHub Desktop to publish changes.
+- **Product links:** `#product/<product-id>`, e.g. https://meidand.github.io/field-and-form/#product/cast-iron-teapot
+- **Mocart:** all 100 products are in the **ABRA-IT** brand with SKU, name, category, the 3 images and the product link. Find them by SKU (e.g. `FF-KIT-001`).
+
+### Bringing an edited image back from Mocart
+1. Edit or create the image in Mocart, then export it as PNG (Mocart's export / download, or ask Claude to export the slides).
+2. Import it into the slot it should replace:
+   ```bash
+   python3 scripts/import_image.py <product-id> <main|hero|marketing> <PNG link or file>
+   ```
+   It's saved as `images/<product-id>/<slot>-edited.png` and listed in `images/overrides.json`, so rebuilding photos never overwrites it. Undo with `--reset` in place of the link.
+3. Commit and push in GitHub Desktop; the live site updates in a minute or two.

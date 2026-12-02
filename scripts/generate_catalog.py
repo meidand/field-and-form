@@ -334,11 +334,19 @@ def main():
         credits = json.load(open(os.path.join(img_dir, "credits.json")))
     except FileNotFoundError:
         credits = {}
+    try:
+        overrides = json.load(open(os.path.join(img_dir, "overrides.json")))
+    except FileNotFoundError:
+        overrides = {}
     for p, ic, pal in products:
         d = os.path.join(img_dir, p["id"])
         os.makedirs(d, exist_ok=True)
         if os.path.exists(os.path.join(d, "main.jpg")):
             p["images"] = {k: f"images/{p['id']}/{k}.jpg" for k in ("main", "hero", "marketing")}
+            # edited images brought in with import_image.py (e.g. from Mocart) win
+            for slot, path in overrides.get(p["id"], {}).items():
+                if os.path.exists(os.path.join(ROOT, path)):
+                    p["images"][slot] = path
             c = credits.get(p["id"])
             if c:
                 p["photoCredit"] = {"name": c["photographer"], "url": c["url"]}
