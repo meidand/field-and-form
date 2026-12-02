@@ -85,5 +85,8 @@
   },
   "quilted-placemats": {
     "hero": "images/quilted-placemats/hero-edited.png"
+  },
+  "wool-blanket": {
+    "hero": "images/wool-blanket/hero-edited.png"
   }
 }
