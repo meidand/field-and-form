@@ -1,0 +1,9 @@
+# local-only: secrets, Python environment, caches
+.venv/
+.pexels_key
+.pixabay_key
+__pycache__/
+.DS_Store
+
+# original downloads; the site uses the built main/hero/marketing images
+images/*/photo.jpg
