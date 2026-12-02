@@ -67,5 +67,8 @@
   },
   "wool-throw": {
     "hero": "images/wool-throw/hero-edited.png"
+  },
+  "linen-napkins": {
+    "hero": "images/linen-napkins/hero-edited.png"
   }
 }
