@@ -6,9 +6,9 @@ A static storefront (plain HTML/CSS/JS, no build step). Checkout is handled by S
 100 products in 10 categories (10 each). **Kitchen** has 5 subcategories (Cookware, Knives & Tools, Bakeware, Storage, Coffee & Tea), with 2 products each.
 
 Each product has 3 images in `images/<product-id>/`:
-- `main.svg`: square product shot, used on the product card
-- `hero.svg`: 16:9 banner
-- `marketing.svg`: 4:5 social post
+- `main`: square product shot, used on the product card
+- `hero`: 16:9 banner
+- `marketing`: 4:5 social post
 
 The images are built from free Pixabay stock photos (`images/<id>/photo.jpg`). Credits are in `images/credits.json` and shown on the site.
 
@@ -22,11 +22,20 @@ To use your own photo for a product, replace its `photo.jpg` and run `--rebuild`
 
 Product fields: `id`, `sku` (`FF-<category code>-<number>`, e.g. `FF-KIT-001`), `brand`, `name`, `weight` (grams), `category`, `subcategory`, `price`, `description`, `color`, `images`, `paymentLink`.
 
+## Admin: manage products
+```bash
+python3 scripts/admin_server.py
+```
+Then open http://localhost:8800/admin/ (the store preview is at http://localhost:8800/). Stop it with Ctrl+C.
+
+- **Products grid:** every product with all its fields. Search, filter by category, and click a column header to sort.
+- **Product page:** click a row to edit name, SKU, brand, category and subcategory, price, weight, description and Stripe payment link, then **Save changes**. Replace the main, hero or marketing image by choosing or dropping a file; it saves right away. **Restore original** brings back the built image.
+- Edits are saved to `data/product_edits.json`, and images to `images/<id>/<slot>-edited.*` plus `images/overrides.json`. `products.js` is rebuilt from these, so edits survive rebuilds.
+- The admin runs only on your computer. To publish your changes, commit and push in GitHub Desktop. The `/admin/` page on the live site only explains how to start it; it can't change anything.
+
 ## Edit the store
-- **Name, tagline, email:** `window.STORE` at the top of `products.js`
-- **Categories and subcategories:** `window.CATEGORIES` in `products.js`
-- **Products:** `window.PRODUCTS` in `products.js`
-- `scripts/generate_catalog.py` rebuilds the placeholder catalog and images. **It overwrites `products.js` and `images/`**, so don't run it after you've made manual edits.
+- **Products:** use the admin (above). Don't edit `products.js` by hand: it's rebuilt whenever a product or image changes.
+- **Name, tagline, email, categories:** `STORE` and `CATALOG` in `scripts/generate_catalog.py`, then run `python3 scripts/generate_catalog.py`. Your admin edits and edited images are kept.
 
 ## Turn on payments
 1. In the Stripe Dashboard, go to **Payment Links → New**, pick or create the product, and copy the link (`https://buy.stripe.com/...`).

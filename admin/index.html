@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Admin · Field &amp; Form</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&display=swap">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin">
+  <header class="site-header admin-header">
+    <div class="header-left">
+      <a class="brand" href="#/products" id="brand">Field &amp; Form</a>
+      <span class="admin-tag">Admin</span>
+    </div>
+    <nav class="links">
+      <a href="#/products" id="nav-products">Products</a>
+      <a href="../" target="_blank" rel="noopener">View store ↗</a>
+    </nav>
+  </header>
+
+  <main id="view" class="admin-main" tabindex="-1">
+    <p class="muted loading">Loading products…</p>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <template id="offline">
+    <section class="notice">
+      <h1>The admin isn't running</h1>
+      <p>This page edits the files on your computer, so it needs the local admin server. In Terminal, run:</p>
+      <pre><code>cd ~/Documents/"Web Store"
+python3 scripts/admin_server.py</code></pre>
+      <p>Then open <a href="http://localhost:8800/admin/">http://localhost:8800/admin/</a>.</p>
+    </section>
+  </template>
+
+  <script src="admin.js"></script>
+</body>
+</html>
