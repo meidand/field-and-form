@@ -58,5 +58,8 @@
   },
   "picture-frame": {
     "main": "images/picture-frame/main-edited.png"
+  },
+  "stoneware-mug": {
+    "main": "images/stoneware-mug/main-edited.png"
   }
 }
