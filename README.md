@@ -40,7 +40,7 @@ Then open http://localhost:8800/admin/ (the store preview is at http://localhost
 
 Results waiting for approval sit in `pending/`, and the queue is in `data/mocart_jobs.json`. Neither is committed, so nothing reaches the live site before you approve it.
 
-For Claude, the queue commands are in `scripts/mocart_queue.py`: `list`, `sent`, `deliver` (run with `.venv/bin/python`) and `fail`. Use the Mocart brand **ABRA-IT** and find each product's Mocart ID by SKU. Ask for one image per product, and check that each result stays true to the product before delivering it.
+For Claude, the queue commands are in `scripts/mocart_queue.py`: `list`, `sent`, `deliver` (run with `.venv/bin/python`) and `fail`. Use the Mocart brand **ABRA-IT** and find each product's Mocart ID by SKU. Ask for one image per product, and check that each result stays true to the product before delivering it. Mocart returns 4:5 posts, so for **hero** images first run `.venv/bin/python scripts/compose_hero.py <slide.png> <hero.png>`: it trims Mocart's stamped logo, widens the picture to 16:9 with the product on the right, and puts `images/brand/abra-logo.png` top left. Then deliver the result.
 
 ### One-time setup: publishing from the admin
 **Approve and publish** and **Publish now** push with command-line git, which needs its own GitHub sign-in (GitHub Desktop's sign-in doesn't carry over). Until you set it up, approvals still apply on your computer, and the admin tells you to push in GitHub Desktop.
