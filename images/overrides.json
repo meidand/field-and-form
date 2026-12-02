@@ -79,5 +79,8 @@
   },
   "cotton-apron": {
     "hero": "images/cotton-apron/hero-edited.png"
+  },
+  "linen-pillow-cover": {
+    "hero": "images/linen-pillow-cover/hero-edited.png"
   }
 }
