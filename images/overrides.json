@@ -70,5 +70,8 @@
   },
   "linen-napkins": {
     "hero": "images/linen-napkins/hero-edited.png"
+  },
+  "table-runner": {
+    "hero": "images/table-runner/hero-edited.png"
   }
 }
