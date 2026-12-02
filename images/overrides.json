@@ -88,5 +88,8 @@
   },
   "wool-blanket": {
     "hero": "images/wool-blanket/hero-edited.png"
+  },
+  "linen-duvet-cover": {
+    "hero": "images/linen-duvet-cover/hero-edited.png"
   }
 }
