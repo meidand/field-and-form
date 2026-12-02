@@ -28,5 +28,35 @@
   },
   "cast-iron-teapot": {
     "main": "images/cast-iron-teapot/main-edited.png"
+  },
+  "ceramic-vase": {
+    "main": "images/ceramic-vase/main-edited.png"
+  },
+  "bud-vase-trio": {
+    "main": "images/bud-vase-trio/main-edited.png"
+  },
+  "woven-basket": {
+    "main": "images/woven-basket/main-edited.png"
+  },
+  "round-wall-mirror": {
+    "main": "images/round-wall-mirror/main-edited.png"
+  },
+  "brass-bookends": {
+    "main": "images/brass-bookends/main-edited.png"
+  },
+  "dried-flower-bundle": {
+    "main": "images/dried-flower-bundle/main-edited.png"
+  },
+  "linen-lampshade": {
+    "main": "images/linen-lampshade/main-edited.png"
+  },
+  "catchall-tray": {
+    "main": "images/catchall-tray/main-edited.png"
+  },
+  "oak-wall-clock": {
+    "main": "images/oak-wall-clock/main-edited.png"
+  },
+  "picture-frame": {
+    "main": "images/picture-frame/main-edited.png"
   }
 }
