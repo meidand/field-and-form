@@ -61,5 +61,8 @@
   },
   "stoneware-mug": {
     "main": "images/stoneware-mug/main-edited.png"
+  },
+  "linen-tea-towel": {
+    "hero": "images/linen-tea-towel/hero-edited.png"
   }
 }
