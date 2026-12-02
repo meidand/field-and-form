@@ -14,6 +14,9 @@
   let dirty = false;           // unsaved field changes on the edit page
   let currentHash = "";
   let bust = Date.now();       // cache-buster for images replaced in this session
+  const selected = new Set();  // product ids ticked in the grid
+  let queue = { jobs: [] };    // Mocart queue from the server
+  const CREDITS_PER_IMAGE = 4;
 
   // ---------- small helpers
   function el(tag, attrs = {}, ...kids) {
@@ -64,6 +67,8 @@
   function route() {
     const h = location.hash || "#/products";
     $("#nav-products").toggleAttribute("aria-current", h.startsWith("#/products"));
+    $("#nav-mocart").toggleAttribute("aria-current", h === "#/mocart");
+    if (h === "#/mocart") return renderMocart();
     const m = h.match(/^#\/products\/([a-z0-9-]+)$/);
     if (m) return renderEdit(m[1]);
     return renderList();
@@ -85,6 +90,7 @@
 
   // ---------- products grid
   const COLS = [
+    { key: "select", label: "Select", cls: "c-sel", sort: false },
     { key: "image", label: "Image", cls: "c-img", sort: false },
     { key: "name", label: "Name", cls: "c-name" },
     { key: "sku", label: "SKU", cls: "c-sku" },
@@ -98,6 +104,8 @@
     { key: "images", label: "Images", sort: false },
     { key: "id", label: "ID", cls: "c-id" },
   ];
+
+  let updateSelection = () => {};
 
   function visibleProducts() {
     const q = list.q.trim().toLowerCase();
@@ -114,6 +122,8 @@
 
   function cell(p, c) {
     switch (c.key) {
+      case "select": return el("input", { type: "checkbox", class: "pick", checked: selected.has(p.id), "aria-label": `Select ${p.name}`,
+        onchange: (e) => { e.target.checked ? selected.add(p.id) : selected.delete(p.id); updateSelection(); } });
       case "image": return el("img", { class: "thumb", src: img(p.images.main), alt: "", loading: "lazy" });
       case "name": return el("a", { href: `#/products/${p.id}` }, p.name);
       case "price": return money.format(p.price);
@@ -137,6 +147,13 @@
 
     const headRow = el("tr", {}, COLS.map((c) => {
       const th = el("th", { class: c.cls, scope: "col" });
+      if (c.key === "select") {
+        th.append(el("input", { type: "checkbox", id: "pick-all", "aria-label": "Select all shown products", onchange: (e) => {
+          visibleProducts().forEach((p) => (e.target.checked ? selected.add(p.id) : selected.delete(p.id)));
+          fill();
+        } }));
+        return th;
+      }
       if (c.sort === false) { th.append(el("span", { class: c.key === "image" ? "visually-hidden" : null }, c.label)); return th; }
       th.setAttribute("aria-sort", list.sort.key === c.key ? (list.sort.dir > 0 ? "ascending" : "descending") : "none");
       th.append(el("button", { type: "button", onclick: () => {
@@ -147,16 +164,33 @@
       return th;
     }));
 
+    const selBar = el("div", { class: "selbar", hidden: true },
+      el("span", { class: "selcount" }),
+      el("button", { class: "btn", type: "button", onclick: () => openMocartDialog([...selected], ["main"]) }, "Send to Mocart…"),
+      el("button", { class: "btn-quiet", type: "button", onclick: () => { selected.clear(); fill(); } }, "Clear selection"));
+    updateSelection = () => {
+      selBar.hidden = !selected.size;
+      selBar.querySelector(".selcount").textContent = `${selected.size} product${selected.size === 1 ? "" : "s"} selected`;
+      const all = $("#pick-all");
+      if (all) {
+        const vis = visibleProducts();
+        const n = vis.filter((p) => selected.has(p.id)).length;
+        all.checked = n > 0 && n === vis.length;
+        all.indeterminate = n > 0 && n < vis.length;
+      }
+    };
+
     function fill() {
       const rows = visibleProducts();
       count.textContent = `${rows.length} of ${catalog.products.length} products`;
       tbody.replaceChildren(...(rows.length ? rows.map((p) => {
         const tr = el("tr", { tabindex: "0", "aria-label": `Edit ${p.name}` }, COLS.map((c) => el("td", { class: c.cls }, cell(p, c))));
         const go = () => (location.hash = `#/products/${p.id}`);
-        tr.addEventListener("click", (e) => { if (!e.target.closest("a")) go(); });
+        tr.addEventListener("click", (e) => { if (!e.target.closest("a, input, .c-sel")) go(); });
         tr.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === tr) go(); });
         return tr;
       }) : [el("tr", { class: "empty-row" }, el("td", { colspan: COLS.length }, "No products match."))]));
+      updateSelection();
     }
 
     const search = el("input", { type: "search", placeholder: "Search name, SKU, brand…", "aria-label": "Search products", value: list.q,
@@ -169,7 +203,7 @@
       el("div", { class: "page-head" },
         el("div", {}, el("h1", {}, "Products"), el("p", { class: "muted" }, "Click a product to edit its fields and images.")),
         el("div", { class: "tools" }, search, catSel)),
-      count,
+      el("div", { class: "list-bar" }, count, selBar),
       el("div", { class: "table-wrap" }, el("table", { class: "products" }, el("thead", {}, headRow), tbody)));
     fill();
     if (list.q) { search.focus(); search.setSelectionRange(list.q.length, list.q.length); }
@@ -312,6 +346,7 @@
         el("p", {}, s.hint, el("br"), p.images[s.key]),
         el("div", { class: "buttons" },
           el("button", { class: "btn-quiet", type: "button", onclick: () => fileInput.click() }, "Replace image…"),
+          el("button", { class: "btn-quiet", type: "button", onclick: () => openMocartDialog([p.id], [s.key]) }, "Send to Mocart…"),
           isEdited ? el("button", { class: "btn-quiet", type: "button", onclick: () => restore() }, "Restore original") : null),
         fileInput));
 
@@ -350,6 +385,177 @@
     return card;
   }
 
+  // ---------- Mocart: send, review, approve
+  async function refreshQueue() {
+    try { queue = await api("GET", "/api/mocart"); } catch (_) { return; }
+    const waiting = items().filter((i) => i.status === "ready").length;
+    const badge = $("#mocart-badge");
+    badge.textContent = waiting;
+    badge.hidden = !waiting;
+  }
+  const items = () => queue.jobs.flatMap((j) => j.items.map((i) => ({ ...i, prompt: j.prompt, jobId: j.id, created: j.created })));
+  let lastPrompt = "Create a stock photo with a white background and light shading around the centered product.";
+
+  function openMocartDialog(productIds, slots) {
+    const prods = productIds.map((id) => catalog.products.find((p) => p.id === id)).filter(Boolean);
+    if (!prods.length) return;
+    const boxes = SLOTS.map((s) => el("label", { class: "check" },
+      el("input", { type: "checkbox", name: "slot", value: s.key, checked: slots.includes(s.key) }), ` ${s.label}`));
+    const prompt = el("textarea", { id: "m-prompt", rows: 4, maxlength: 1000, required: true }, lastPrompt);
+    const estimate = el("p", { class: "muted estimate" });
+    const send = el("button", { class: "btn", type: "submit" }, "Add to queue");
+    const names = prods.slice(0, 6).map((p) => p.name).join(", ") + (prods.length > 6 ? ` and ${prods.length - 6} more` : "");
+    const form = el("form", { method: "dialog", class: "mocart-form" },
+      el("h2", {}, "Send to Mocart"),
+      el("p", { class: "muted" }, `${prods.length} product${prods.length === 1 ? "" : "s"}: ${names}`),
+      el("fieldset", { class: "slots" }, el("legend", {}, "Images to edit"), boxes),
+      el("div", { class: "field" }, el("label", { for: "m-prompt" }, "Prompt"), prompt),
+      estimate,
+      el("div", { class: "actions" }, send, el("button", { class: "btn-quiet", type: "button", value: "cancel", onclick: () => dlg.close() }, "Cancel")));
+    const dlg = el("dialog", { class: "mocart-dialog", "aria-labelledby": "m-title" }, form);
+    form.querySelector("h2").id = "m-title";
+    const chosen = () => [...form.querySelectorAll("input[name=slot]:checked")].map((i) => i.value);
+    const update = () => {
+      const n = chosen().length * prods.length;
+      estimate.textContent = n ? `${n} image${n === 1 ? "" : "s"} · about ${n * CREDITS_PER_IMAGE} Mocart credits. Nothing goes live until you approve it.` : "Choose at least one image.";
+      send.disabled = !n;
+    };
+    form.addEventListener("change", update);
+    update();
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      send.disabled = true;
+      try {
+        const res = await api("POST", "/api/mocart/jobs", {
+          prompt: prompt.value,
+          items: prods.flatMap((p) => chosen().map((slot) => ({ productId: p.id, slot }))),
+        });
+        lastPrompt = prompt.value;
+        dlg.close();
+        selected.clear();
+        await refreshQueue();
+        toast(`Queued ${res.job.items.length} image${res.job.items.length === 1 ? "" : "s"}. Ask Claude to “process the Mocart queue”.`);
+        if (location.hash === "#/mocart") renderMocart(); else route();
+      } catch (err) {
+        send.disabled = false;
+        toast(err.message, true);
+      }
+    });
+    dlg.addEventListener("close", () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+    prompt.focus();
+  }
+
+  const STATUS = {
+    queued: "Queued — ask Claude to process the Mocart queue",
+    sent: "Being edited in Mocart",
+    ready: "Waiting for your approval",
+    approved: "Approved",
+    rejected: "Rejected",
+    failed: "Failed",
+  };
+
+  function publishNote(pub) {
+    if (!pub) return;
+    toast(pub.message, !pub.ok);
+  }
+
+  function reviewCard(it) {
+    const p = catalog.products.find((x) => x.id === it.productId);
+    const shape = `shape-${it.slot}`;
+    const approveBtn = el("button", { class: "btn", type: "button" }, "Approve and publish");
+    const rejectBtn = el("button", { class: "btn-quiet", type: "button" }, "Reject");
+    const card = el("article", { class: "review" },
+      el("header", {},
+        el("h3", {}, el("a", { href: `#/products/${it.productId}` }, it.name)),
+        el("p", { class: "muted" }, `${it.sku} · ${SLOTS.find((s) => s.key === it.slot).label} image`)),
+      el("div", { class: "compare" },
+        el("figure", {}, el("div", { class: `frame ${shape}` }, el("img", { src: img(p ? p.images[it.slot] : it.before), alt: "Current image" })), el("figcaption", {}, "Now")),
+        el("figure", {}, el("div", { class: `frame ${shape}` }, el("img", { src: `../${it.after}?v=${bust}`, alt: "Mocart edit" })), el("figcaption", {}, "Mocart edit"))),
+      el("p", { class: "prompt" }, "“", it.prompt, "”"),
+      el("div", { class: "buttons" }, approveBtn, rejectBtn));
+    approveBtn.addEventListener("click", async () => {
+      card.classList.add("busy");
+      try {
+        const res = await api("POST", `/api/mocart/items/${it.id}/approve`);
+        catalog = await api("GET", "/api/catalog");
+        bust = Date.now();
+        await refreshQueue();
+        renderMocart();
+        publishNote(res.publish);
+      } catch (err) { card.classList.remove("busy"); toast(err.message, true); }
+    });
+    rejectBtn.addEventListener("click", async () => {
+      card.classList.add("busy");
+      try {
+        await api("POST", `/api/mocart/items/${it.id}/reject`);
+        await refreshQueue();
+        renderMocart();
+        toast("Rejected. The current image stays.");
+      } catch (err) { card.classList.remove("busy"); toast(err.message, true); }
+    });
+    return card;
+  }
+
+  function renderMocart() {
+    document.title = `Mocart · Admin · ${catalog.store.name}`;
+    const all = items();
+    const ready = all.filter((i) => i.status === "ready");
+    const open = all.filter((i) => i.status === "queued" || i.status === "sent");
+    const done = all.filter((i) => !["ready", "queued", "sent"].includes(i.status)).slice(0, 40);
+
+    const row = (i) => el("tr", {},
+      el("td", {}, el("img", { class: "thumb", src: img(i.status === "approved" && i.after ? i.after : i.before), alt: "" })),
+      el("td", {}, el("a", { href: `#/products/${i.productId}` }, i.name), el("div", { class: "muted small" }, `${i.sku} · ${i.slot}`)),
+      el("td", { class: "c-desc", title: i.prompt }, i.prompt),
+      el("td", {}, el("span", { class: `pill st-${i.status}` }, STATUS[i.status]), i.note ? el("div", { class: "muted small" }, i.note) : null),
+      el("td", { class: "muted small" }, i.updated.replace("T", " ").slice(0, 16)),
+      el("td", {}, i.status === "queued" || i.status === "failed"
+        ? el("button", { class: "btn-quiet small", type: "button", onclick: async () => {
+            try { await api("POST", `/api/mocart/items/${i.id}/reject`); await refreshQueue(); renderMocart(); } catch (err) { toast(err.message, true); }
+          } }, i.status === "queued" ? "Cancel" : "Dismiss")
+        : null));
+    const table = (rows, empty) => rows.length
+      ? el("div", { class: "table-wrap" }, el("table", { class: "products queue" },
+          el("thead", {}, el("tr", {}, ["", "Product", "Prompt", "Status", "Updated", ""].map((h) => el("th", { scope: "col" }, h)))),
+          el("tbody", {}, rows.map(row))))
+      : el("p", { class: "muted" }, empty);
+
+    const approveAll = ready.length > 1 ? el("button", { class: "btn", type: "button", onclick: async (e) => {
+      e.target.disabled = true;
+      let last;
+      for (const it of ready) {
+        try { last = (await api("POST", `/api/mocart/items/${it.id}/approve`)).publish; } catch (err) { toast(err.message, true); break; }
+      }
+      catalog = await api("GET", "/api/catalog");
+      bust = Date.now();
+      await refreshQueue();
+      renderMocart();
+      publishNote(last);
+    } }, `Approve all ${ready.length}`) : null;
+
+    view.replaceChildren(
+      el("div", { class: "page-head" },
+        el("div", {}, el("h1", {}, "Mocart edits"),
+          el("p", { class: "muted" }, "Pick products in the grid (or an image on a product page) and choose “Send to Mocart…”. Results wait here for your approval.")),
+        el("div", { class: "pager" },
+          el("button", { class: "btn-quiet", type: "button", onclick: async () => { await refreshQueue(); renderMocart(); } }, "Refresh"),
+          el("button", { class: "btn-quiet", type: "button", title: "Commit and push the store files", onclick: async (e) => {
+            e.target.disabled = true;
+            try { publishNote((await api("POST", "/api/publish")).publish); } catch (err) { toast(err.message, true); }
+            e.target.disabled = false;
+          } }, "Publish now"))),
+      el("section", { class: "q-section" },
+        el("div", { class: "q-head" }, el("h2", {}, `Waiting for approval (${ready.length})`), approveAll),
+        ready.length ? el("div", { class: "reviews" }, ready.map(reviewCard)) : el("p", { class: "muted" }, "Nothing waiting. Results from Mocart show up here.")),
+      el("section", { class: "q-section" },
+        el("h2", {}, `In progress (${open.length})`),
+        open.some((i) => i.status === "queued") ? el("p", { class: "hint-box" }, "To start these, tell Claude: “process the Mocart queue”.") : null,
+        table(open, "Nothing in progress.")),
+      el("section", { class: "q-section" }, el("h2", {}, "History"), table(done, "No finished edits yet.")));
+  }
+
   // ---------- start
   (async function start() {
     try {
@@ -362,6 +568,12 @@
     $("#brand").textContent = catalog.store.name;
     if (!location.hash) history.replaceState(null, "", "#/products");
     currentHash = location.hash;
+    await refreshQueue();
     route();
+    setInterval(async () => {   // pick up results Claude delivers while the page is open
+      const before = JSON.stringify(queue);
+      await refreshQueue();
+      if (location.hash === "#/mocart" && JSON.stringify(queue) !== before && !document.querySelector("dialog[open]")) renderMocart();
+    }, 15000);
   })();
 })();

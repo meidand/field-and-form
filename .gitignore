@@ -7,3 +7,8 @@ __pycache__/
 
 # original downloads; the site uses the built main/hero/marketing images
 images/*/photo.jpg
+# Mocart queue: local working state and results waiting for approval
+data/mocart_jobs.json
+data/*.lock
+data/*.tmp
+pending/

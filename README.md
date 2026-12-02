@@ -33,6 +33,20 @@ Then open http://localhost:8800/admin/ (the store preview is at http://localhost
 - Edits are saved to `data/product_edits.json`, and images to `images/<id>/<slot>-edited.*` plus `images/overrides.json`. `products.js` is rebuilt from these, so edits survive rebuilds.
 - The admin runs only on your computer. To publish your changes, commit and push in GitHub Desktop. The `/admin/` page on the live site only explains how to start it; it can't change anything.
 
+### Mocart edits with approval
+1. In the grid, tick products and click **Send to Mocart…**, or click **Send to Mocart…** on an image on a product page. Choose the images (main, hero, marketing) and write a prompt. This is about 4 Mocart credits per image.
+2. The request waits in the queue on the **Mocart** page. Tell Claude: **"process the Mocart queue"**. Claude sends each image to Mocart, checks the result, and brings it back.
+3. Results show on the **Mocart** page under **Waiting for approval**, with the current image next to the edit. **Approve and publish** makes the edit the product's image and pushes it live. **Reject** keeps the current image.
+
+Results waiting for approval sit in `pending/`, and the queue is in `data/mocart_jobs.json`. Neither is committed, so nothing reaches the live site before you approve it.
+
+For Claude, the queue commands are in `scripts/mocart_queue.py`: `list`, `sent`, `deliver` (run with `.venv/bin/python`) and `fail`. Use the Mocart brand **ABRA-IT** and find each product's Mocart ID by SKU. Ask for one image per product, and check that each result stays true to the product before delivering it.
+
+### One-time setup: publishing from the admin
+**Approve and publish** and **Publish now** push with command-line git, which needs its own GitHub sign-in (GitHub Desktop's sign-in doesn't carry over). Until you set it up, approvals still apply on your computer, and the admin tells you to push in GitHub Desktop.
+1. On GitHub, go to **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**. Choose **Only select repositories → field-and-form**, and under **Repository permissions** set **Contents** to **Read and write**. Copy the token.
+2. In Terminal, run `cd ~/Documents/"Web Store" && git push`. When it asks, enter your GitHub username, then paste the token as the password. macOS Keychain remembers it, so you only do this once.
+
 ## Edit the store
 - **Products:** use the admin (above). Don't edit `products.js` by hand: it's rebuilt whenever a product or image changes.
 - **Name, tagline, email, categories:** `STORE` and `CATALOG` in `scripts/generate_catalog.py`, then run `python3 scripts/generate_catalog.py`. Your admin edits and edited images are kept.

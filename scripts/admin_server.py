@@ -13,6 +13,11 @@ API (JSON):
   PUT    /api/products/<id>                    save fields (see generate_catalog.EDITABLE)
   PUT    /api/products/<id>/images/<slot>      body = the image file (PNG, JPEG or WebP)
   DELETE /api/products/<id>/images/<slot>      back to the original image
+  GET    /api/mocart                           the Mocart queue (see scripts/mocart_queue.py)
+  POST   /api/mocart/jobs                      {prompt, items: [{productId, slot}]} -> queued
+  POST   /api/mocart/items/<item>/approve      use the result, rebuild and publish
+  POST   /api/mocart/items/<item>/reject       drop the result (or a queued request)
+  POST   /api/publish                          commit + push the store files
 """
 import json, os, re, sys, threading
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -21,6 +26,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import generate_catalog  # noqa: E402
 import import_image  # noqa: E402
+import mocart_queue  # noqa: E402
+import publish  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 EDITS = os.path.join(ROOT, "data", "product_edits.json")
@@ -151,7 +158,39 @@ class Handler(SimpleHTTPRequestHandler):
             if not self.local_request():
                 return self.send_json(403, {"error": "Forbidden"})
             return self.send_json(200, read_catalog())
+        if self.path.split("?")[0] == "/api/mocart":
+            if not self.local_request():
+                return self.send_json(403, {"error": "Forbidden"})
+            return self.send_json(200, {"jobs": mocart_queue.load()["jobs"][:100]})
         return super().do_GET()
+
+    def do_POST(self):
+        if not self.local_request():
+            return self.send_json(403, {"error": "Forbidden"})
+        path = self.path.split("?")[0]
+        try:
+            if path == "/api/mocart/jobs":
+                body = json.loads(self.body(200_000) or b"{}")
+                with LOCK:
+                    job = mocart_queue.create_job(body.get("prompt"), body.get("items"), read_catalog()["products"])
+                return self.send_json(200, {"job": job})
+            if path == "/api/publish":
+                with LOCK:
+                    result = publish.publish("Update store from admin")
+                return self.send_json(200, {"publish": result})
+            m = re.fullmatch(r"/api/mocart/items/(it_[0-9a-f]+)/(approve|reject)", path)
+            if not m:
+                return self.send_json(404, {"error": "Not found"})
+            item_id, action = m.groups()
+            with LOCK:
+                if action == "reject":
+                    return self.send_json(200, {"item": mocart_queue.reject(item_id)})
+                item = mocart_queue.approve(item_id)
+                generate_catalog.main()
+                result = publish.publish(f"Mocart edit: {item['name']} ({item['slot']} image)")
+            return self.send_json(200, {"item": item, "publish": result})
+        except (ValueError, json.JSONDecodeError) as e:
+            return self.send_json(400, {"error": str(e)})
 
     def do_PUT(self):
         if not self.local_request():
