@@ -76,5 +76,8 @@
   },
   "waffle-bath-towel": {
     "hero": "images/waffle-bath-towel/hero-edited.png"
+  },
+  "cotton-apron": {
+    "hero": "images/cotton-apron/hero-edited.png"
   }
 }
